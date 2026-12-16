@@ -1,0 +1,201 @@
+<div id="collection64-symmetric-flow">
+  <h3>Colección 1:64</h3>
+  <svg class="collection-flow" role="img" aria-labelledby="collection-flow-title collection-flow-desc">
+    <title id="collection-flow-title">De tu planilla a la tabla de colección</title>
+    <desc id="collection-flow-desc">Diagrama simétrico de cinco filas. Arriba: datos de endurance, tu planilla motorsport164 al centro y datos WRC. La planilla se cruza con cada fuente mediante los scripts 90 de colección. Los dos CSV resultantes convergen en R/collection64.R, al centro, que genera la tabla HTML y el CSV unificado.</desc>
+  </svg>
+</div>
+<style>
+  #collection64-symmetric-flow {
+    width: 100%;
+    color: var(--foreground);
+  }
+  #collection64-symmetric-flow h3 {
+    text-align: center;
+    margin-bottom: calc(var(--font-size-base) * 0.75);
+  }
+  #collection64-symmetric-flow .collection-flow {
+    display: block;
+    width: 100%;
+    overflow: visible;
+  }
+  #collection64-symmetric-flow .flow-box {
+    fill: color-mix(in srgb, var(--foreground) 3%, var(--background));
+    stroke: color-mix(in srgb, var(--foreground) 22%, var(--background));
+    stroke-width: 1;
+  }
+  #collection64-symmetric-flow .flow-center .flow-box {
+    fill: color-mix(in srgb, var(--viz-series-1, var(--blue)) 12%, var(--background));
+  }
+  #collection64-symmetric-flow .flow-label {
+    fill: var(--foreground);
+    font-family: inherit;
+    font-weight: 500;
+  }
+  #collection64-symmetric-flow .flow-file {
+    fill: color-mix(in srgb, var(--foreground) 68%, var(--background));
+    font-family: inherit;
+  }
+  #collection64-symmetric-flow .flow-edge {
+    fill: none;
+    stroke: color-mix(in srgb, var(--foreground) 52%, var(--background));
+    stroke-width: 1.5;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    pointer-events: none;
+  }
+</style>
+<script>
+(() => {
+  const root = document.getElementById('collection64-symmetric-flow');
+  const svg = root.querySelector('.collection-flow');
+  const ns = 'http://www.w3.org/2000/svg';
+  const nodes = [
+    { id: 'endurance-data', row: 0, column: 1, label: 'Datos endurance', file: 'data/endurance/' },
+    { id: 'sheet', row: 0, column: 3, label: 'Tu planilla', file: 'motorsport164', central: true },
+    { id: 'wrc-data', row: 0, column: 5, label: 'Datos WRC', file: 'data/wrc/' },
+    { id: 'endurance-process', row: 1, column: 2, label: 'Cruzar endurance', file: '90-endurance-collection64.R' },
+    { id: 'wrc-process', row: 1, column: 4, label: 'Cruzar WRC', file: '90-wrc-collection64.R' },
+    { id: 'endurance-csv', row: 2, column: 2, label: 'Colección endurance', file: 'endurance_collection64.csv' },
+    { id: 'wrc-csv', row: 2, column: 4, label: 'Colección WRC', file: 'wrc_collection64.csv' },
+    { id: 'unify', row: 3, column: 3, label: 'Unificar colecciones', file: 'R/collection64.R', central: true },
+    { id: 'html', row: 4, column: 2, label: 'Tabla HTML', file: 'collection64.html' },
+    { id: 'csv', row: 4, column: 4, label: 'Datos unificados', file: 'collection64.csv' }
+  ];
+  const make = (tag, attrs, parent = svg) => {
+    const element = document.createElementNS(ns, tag);
+    Object.entries(attrs || {}).forEach(([key, value]) => element.setAttribute(key, value));
+    parent.appendChild(element);
+    return element;
+  };
+  let previousWidth = 0;
+  const draw = () => {
+    const width = root.getBoundingClientRect().width;
+    if (width < 1) return;
+    if (Math.abs(width - previousWidth) < 0.5) return;
+    previousWidth = width;
+    svg.querySelectorAll('g, defs').forEach(element => element.remove());
+    const compact = width < 520;
+    const topWidth = Math.min(190, (width - 24) / 3);
+    const firstCenter = topWidth / 2 + 4;
+    const step = (width - 2 * firstCenter) / 4;
+    const branchWidth = Math.min(244, 2 * step - 16);
+    const centerWidth = Math.min(244, width - 32);
+    const base = parseFloat(getComputedStyle(root).fontSize) || 14;
+    const lineHeight = base * 1.4;
+    const padding = base;
+    const horizontalPadding = compact ? base * 0.5 : padding;
+    const layer = make('g', { class: 'flow-scene' });
+    const edgeLayer = make('g', { 'aria-hidden': 'true' }, layer);
+    const nodeLayer = make('g', {}, layer);
+    const defs = make('defs');
+    const arrow = make('marker', {
+      id: 'collection-flow-arrow', viewBox: '0 0 10 10', refX: 8, refY: 5,
+      markerWidth: 10, markerHeight: 10, orient: 'auto', markerUnits: 'userSpaceOnUse'
+    }, defs);
+    make('path', { d: 'M2 1 L8 5 L2 9', class: 'flow-edge' }, arrow);
+    const measure = make('text', { class: 'flow-label', visibility: 'hidden' }, layer);
+    const wrap = (value, available, className) => {
+      measure.setAttribute('class', className);
+      const lines = [];
+      let line = '';
+      const tokens = value.match(/[^\s/_-]+[\s/_-]?/g) || [value];
+      for (const token of tokens) {
+        const candidate = line + token;
+        measure.textContent = candidate.trimEnd();
+        if (measure.getComputedTextLength() > available && line) {
+          lines.push(line.trim());
+          line = '';
+        }
+        for (const character of token) {
+          measure.textContent = line + character;
+          if (measure.getComputedTextLength() > available && line) {
+            lines.push(line.trim());
+            line = '';
+          }
+          line += character;
+        }
+      }
+      if (line.trim()) lines.push(line.trim());
+      return lines;
+    };
+    const arranged = nodes.map(node => {
+      const boxWidth = node.row === 0 ? topWidth : node.id === 'unify' ? centerWidth : branchWidth;
+      const labelLines = wrap(node.label, boxWidth - horizontalPadding, 'flow-label');
+      const fileLines = compact && node.id !== 'unify' ? [] : wrap(node.file, boxWidth - horizontalPadding, 'flow-file text-small');
+      return {
+        ...node, boxWidth, labelLines, fileLines,
+        cx: width / 2 + (node.column - 3) * step,
+        requiredHeight: padding * 1.4 + (labelLines.length + fileLines.length) * lineHeight + (fileLines.length ? base * 0.35 : 0)
+      };
+    });
+    measure.remove();
+    const rowHeights = Array.from({ length: 5 }, (_, row) =>
+      Math.max(...arranged.filter(node => node.row === row).map(node => node.requiredHeight))
+    );
+    const rowY = [4];
+    const gaps = [base * 3.7, base * 2.7, base * 3.7, base * 3.7];
+    for (let row = 1; row < 5; row++) rowY[row] = rowY[row - 1] + rowHeights[row - 1] + gaps[row - 1];
+    const height = rowY[4] + rowHeights[4] + 4;
+    svg.setAttribute('viewBox', `0 0 ${width} ${height}`);
+    svg.setAttribute('height', height);
+    const positions = new Map();
+    arranged.forEach(node => {
+      const y = rowY[node.row];
+      const boxHeight = rowHeights[node.row];
+      positions.set(node.id, { cx: node.cx, y, width: node.boxWidth, height: boxHeight });
+      const group = make('g', {
+        class: node.central ? 'flow-node flow-center' : 'flow-node',
+        'data-node': node.id, 'data-column': node.column,
+        'data-tooltip': `${node.label}: ${node.file}`,
+        transform: `translate(${node.cx - node.boxWidth / 2}, ${y})`
+      }, nodeLayer);
+      make('rect', { class: 'flow-box', width: node.boxWidth, height: boxHeight, rx: 8 }, group);
+      const linesHeight = (node.labelLines.length + node.fileLines.length) * lineHeight + (node.fileLines.length ? base * 0.35 : 0);
+      let textY = (boxHeight - linesHeight) / 2 + lineHeight * 0.76;
+      node.labelLines.forEach(line => {
+        const text = make('text', { x: node.boxWidth / 2, y: textY, 'text-anchor': 'middle', class: 'flow-label' }, group);
+        text.textContent = line;
+        textY += lineHeight;
+      });
+      textY += node.fileLines.length ? base * 0.35 : 0;
+      node.fileLines.forEach(line => {
+        const text = make('text', { x: node.boxWidth / 2, y: textY, 'text-anchor': 'middle', class: 'flow-file text-small' }, group);
+        text.textContent = line;
+        textY += lineHeight;
+      });
+    });
+    const connect = (fromId, toId, fromPort = 0, toPort = 0) => {
+      const from = positions.get(fromId);
+      const to = positions.get(toId);
+      const x1 = from.cx + from.width * fromPort;
+      const x2 = to.cx + to.width * toPort;
+      const y1 = from.y + from.height + 8;
+      const y2 = to.y - 8;
+      const midpoint = (y1 + y2) / 2;
+      if (Math.abs(x1 - x2) < 0.01) {
+        make('line', { x1, y1, x2, y2, class: 'flow-edge', 'marker-end': 'url(#collection-flow-arrow)' }, edgeLayer);
+      } else {
+        make('path', {
+          d: `M${x1} ${y1} C${x1} ${midpoint} ${x2} ${midpoint} ${x2} ${y2}`,
+          class: 'flow-edge', 'marker-end': 'url(#collection-flow-arrow)'
+        }, edgeLayer);
+      }
+    };
+    connect('endurance-data', 'endurance-process', 0, -0.22);
+    connect('sheet', 'endurance-process', -0.22, 0.22);
+    connect('sheet', 'wrc-process', 0.22, -0.22);
+    connect('wrc-data', 'wrc-process', 0, 0.22);
+    connect('endurance-process', 'endurance-csv');
+    connect('wrc-process', 'wrc-csv');
+    connect('endurance-csv', 'unify', 0, -0.22);
+    connect('wrc-csv', 'unify', 0, 0.22);
+    connect('unify', 'html', -0.22);
+    connect('unify', 'csv', 0.22);
+  };
+  const observer = new ResizeObserver(draw);
+  observer.observe(root);
+  draw();
+  if (document.fonts) document.fonts.ready.then(() => { previousWidth = 0; draw(); });
+})();
+</script>

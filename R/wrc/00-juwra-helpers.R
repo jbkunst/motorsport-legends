@@ -208,11 +208,10 @@ search_serper_real_image <- function(
   n = 10,
   cache_file = "outputs/csv/wrc/serper_wrc_images.csv"
 ) {
-  if (api_key == "") {
-    stop("Falta SERPER_API_KEY.")
-  }
-
   fs::dir_create(dirname(cache_file))
+
+  # Excluir ilustraciones y tarjetas también al reutilizar resultados antiguos.
+  artwork_pattern <- "\\b(paintings?|illustrations?|artwork|(christmas|greetings?)[ -]+cards?|ai[ -]+generated)\\b"
 
   cache <- if (file.exists(cache_file)) {
     readr::read_csv(
@@ -236,6 +235,10 @@ search_serper_real_image <- function(
 
   cached <- cache |>
     dplyr::filter(!stringr::str_detect(stringr::str_to_lower(stringr::str_c(image_url, " ", page_url)), "lookaside|modelsshop|ixomodels|1999\\.co|1999\\.co\\.jp")) |>
+    dplyr::filter(!stringr::str_detect(
+      stringr::str_to_lower(paste(title, source, page_url, image_url)),
+      artwork_pattern
+    )) |>
     dplyr::filter(query == !!query) |>
     dplyr::arrange(dplyr::desc(image_score)) |>
     dplyr::slice_head(n = n)
@@ -245,6 +248,20 @@ search_serper_real_image <- function(
     return(cached)
   }
 
+  if (api_key == "") {
+    warning("Sin SERPER_API_KEY ni imagen en caché; se exportará sin foto: ", query, call. = FALSE)
+    # No guardar este resultado: una ejecución con clave debe poder buscarlo.
+    return(tibble::tibble(
+      query = query,
+      image_url = NA_character_,
+      page_url = NA_character_,
+      title = NA_character_,
+      source = NA_character_,
+      image_score = NA_real_
+    ))
+  }
+
+  # La consulta con exclusiones dio HTTP 400 en la cuenta gratuita; filtrar abajo.
   query_real <- stringr::str_glue("{query} rally photo")
 
   cli::cli_inform("Searching real image: {query_real}")
@@ -350,7 +367,7 @@ search_serper_real_image <- function(
         dplyr::if_else(looks_model, 80, 0) -
         dplyr::if_else(looks_sale, 40, 0)
     ) |>
-    dplyr::filter(!blocked) |>
+    dplyr::filter(!blocked, !stringr::str_detect(text, artwork_pattern)) |>
     dplyr::arrange(dplyr::desc(image_score)) |>
     dplyr::slice_head(n = n) |>
     dplyr::select(query, image_url, page_url, title, source, image_score)

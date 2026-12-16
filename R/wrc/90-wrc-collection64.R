@@ -77,6 +77,13 @@ serper_wrc_images <- data_collection_join |>
 serper_wrc_images |> select(image_url, image_query) |> print(n = Inf)
 
 serper_wrc_images_best <- serper_wrc_images |>
+  # Safari 1985 #21: la busqueda general mezcla fotos de 1984 #5 y del RAC.
+  # Toyota documenta el auto de Kankkunen en https://global.toyota/en/detail/7790632.
+  # Si falta esa fuente, dejar la foto pendiente en vez de reutilizar otra carrera.
+  filter(
+    !(event_slug == "safari" & year == 1985 & entry_number == 21) |
+      str_starts(coalesce(page_url, ""), "https://global.toyota/")
+  ) |>
   group_by(event_slug, year, entry_number) |>
   arrange(desc(image_score), .by_group = TRUE) |>
   slice(1) |>

@@ -2,7 +2,6 @@
 library(tidyverse)
 library(rvest)
 library(httr2)
-library(polite)
 library(here)
 
 # helpers ----------------------------------------------------------------
@@ -148,8 +147,8 @@ scrape_race <- function(url = "https://www.racingsportscars.com/photo/Nurburgrin
 
   if (file.exists(fout)) return(invisible(TRUE))
 
-  session <- bow(url = url, user_agent = user_agent)
-  page    <- scrape(session)
+  session <- polite::bow(url = url, user_agent = user_agent)
+  page    <- polite::scrape(session)
 
   # x <- page |> html_elements(".carview") |> (function(x){x[[2]]})() 
   cars <- page |>
