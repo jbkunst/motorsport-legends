@@ -64,47 +64,56 @@ fs::dir_create("outputs/csv/wrc")
 
 serper_cache_file <- "outputs/csv/wrc/serper_wrc_images.csv"
 
-serper_wrc_images <- data_collection_join |>
+# Most reviews identify a Serper candidate. An explicitly approved original
+# archive photograph uses its own caption and never enters the search cache.
+photo_reviews <- read_csv(
+  "data/collection64/wrc_photo_reviews.csv",
+  col_types = cols(.default = col_character(), year = col_integer(), entry_number = col_integer(),
+                   direct_archive = col_logical())
+)
+review_keys <- c("event_slug", "year", "entry_number", "car_model", "driver_name")
+stopifnot(!anyDuplicated(photo_reviews[review_keys]))
+
+reviewed_entries <- data_collection_join |>
+  select(all_of(review_keys)) |>
+  left_join(photo_reviews, by = review_keys, relationship = "one-to-one")
+
+archive_photos <- reviewed_entries |>
+  filter(direct_archive) |>
+  transmute(event_slug, year, entry_number, image_url = approved_image, page_url = evidence_url,
+            source = photo_credit, photo_credit)
+stopifnot(!anyNA(archive_photos))
+
+serper_wrc_images_best <- reviewed_entries |>
+  filter(!coalesce(direct_archive, FALSE)) |>
   mutate(
-    image_query = str_glue(
-      "{driver_name |> str_remove(',.*$')} {car_model} {event_slug |> str_replace_all('_', ' ')} {year}"
-    )
+    image_query = coalesce(
+      reviewed_query,
+      str_glue("{driver_name |> str_remove(',.*$')} {car_model} {event_slug |> str_replace_all('_', ' ')} {year}")
+    ),
+    image_result = map(image_query, \(query) search_serper_real_image(query, cache_file = serper_cache_file))
   ) |>
-  distinct(event_slug, year, entry_number, image_query) |>
-  mutate(image_result = map(image_query, \(query) search_serper_real_image(query, cache_file = serper_cache_file))) |>
-  unnest(image_result)
-
-serper_wrc_images |> select(image_url, image_query) |> print(n = Inf)
-
-serper_wrc_images_best <- serper_wrc_images |>
-  # Safari 1985 #21: la busqueda general mezcla fotos de 1984 #5 y del RAC.
-  # Toyota documenta el auto de Kankkunen en https://global.toyota/en/detail/7790632.
-  # Si falta esa fuente, dejar la foto pendiente en vez de reutilizar otra carrera.
-  filter(
-    !(event_slug == "safari" & year == 1985 & entry_number == 21) |
-      str_starts(coalesce(page_url, ""), "https://global.toyota/")
-  ) |>
-  group_by(event_slug, year, entry_number) |>
-  arrange(desc(image_score), .by_group = TRUE) |>
-  slice(1) |>
-  ungroup() |>
-  select(event_slug, year, entry_number, query, image_url, page_url, title, source, image_score)
+  unnest(image_result) |>
+  filter(!is.na(approved_image), image_url == approved_image) |>
+  mutate(page_url = evidence_url) |>
+  select(event_slug, year, entry_number, query, image_url, page_url, title, source, image_score, photo_credit)
 
 # datatable html output ---------------------------------------------------
 data_collection_join <- data_collection_join |>
   left_join(
-    serper_wrc_images_best,
-    by = join_by(event_slug, year, entry_number)
+    bind_rows(serper_wrc_images_best, archive_photos),
+    by = join_by(event_slug, year, entry_number), relationship = "one-to-one"
   )
 
 dt_wrc_data <- data_collection_join |>
+  mutate(image_url = collection64_display_photo(image_url)) |>
   transmute(
     track = event_slug,
     year = as.character(year),
     number = as.character(entry_number),
     photo = if_else(
       !is.na(image_url) & image_url != "",
-      str_glue("<img src='{image_url}' data-full='{image_url}' height='80' class='lightbox-img' style='cursor:zoom-in;border-radius:4px;'/>"),
+      str_glue("<img src='{image_url}' data-full='{image_url}' title=\"{htmltools::htmlEscape(coalesce(photo_credit, ''), attribute = TRUE)}\" height='80' class='lightbox-img' style='cursor:zoom-in;border-radius:4px;'/>"),
       NA_character_
     ),
     car_title = coalesce(name, car_model),

@@ -52,6 +52,7 @@ collection64_endurance <- endurance_raw |>
     homologation_group = group,
     entrant,
     driver = drivers,
+    photo_credit = contributor,
     photo_url = map2_chr(thumb_url, contributor, make_wm_url),
     url = model_url,
     scale64_maker,
@@ -78,6 +79,7 @@ collection64_wrc <- wrc_raw |>
     homologation_group,
     entrant = NA_character_,
     driver = driver_name,
+    photo_credit,
     photo_url = image_url,
     url = page_url,
     scale64_maker,
@@ -200,6 +202,7 @@ collection64_sheet_checks |>
 
 # datatable ---------------------------------------------------------------
 collection64_dt_data <- collection64 |>
+  mutate(photo_url = collection64_display_photo(photo_url)) |>
   mutate(
     info = if_else(
       is.na(note) | note == "",
@@ -215,7 +218,7 @@ collection64_dt_data <- collection64 |>
     photo = if_else(
       is.na(photo_url) | photo_url == "",
       NA_character_,
-      glue::glue("<img src='{photo_url}' data-full='{photo_url}' height='80' class='lightbox-img' style='cursor:zoom-in;border-radius:4px;'/>")
+      glue::glue("<img src='{photo_url}' data-full='{photo_url}' title=\"{htmltools::htmlEscape(coalesce(photo_credit, ''), attribute = TRUE)}\" height='80' class='lightbox-img' style='cursor:zoom-in;border-radius:4px;'/>")
     ),
     across(c(source, event_slug, result_status, scale64_maker, scale64_status), as.factor)
   ) |>

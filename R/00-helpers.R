@@ -45,6 +45,16 @@ google_sheet_collection_data <- function(gid = 132013729, col_types = readr::col
   )
 }
 
+# BangShift serves this verified photograph to the downloader but not to the local HTML.
+# Keep the original URL in the CSV and use its unchanged copy in both HTML tables.
+collection64_display_photo <- function(url) {
+  dplyr::if_else(
+    url == "https://bangshift.com/wp-content/uploads/2014/08/8953096169_f389e7fde0_z.jpg",
+    "collection64_files/8953096169_f389e7fde0_z.jpg",
+    url
+  )
+}
+
 image_url_to_data_uri <- function(url) {
   if (is.na(url) || url == "") return(NA_character_)
 

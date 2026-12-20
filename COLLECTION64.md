@@ -80,7 +80,11 @@ Los cruces de endurance usan evento, año, número y marca. Los de WRC usan even
 
    Revisar las fotos pendientes por separado:
 
-   Las imágenes WRC obtenidas con Serper requieren inspección visual y contraste con su fuente, incluso si ya están en caché. Para el Toyota Celica Twin Cam Turbo nº21 del Safari 1985, se verificó la foto del [comunicado oficial de Toyota del 11 de abril de 1985](https://global.toyota/en/detail/7790632). La búsqueda general también devuelve el nº5 de 1984 y fotos del RAC; el constructor limita esa entrada al archivo oficial de Toyota. Si esa fuente no aparece entre los resultados, conserva el auto sin foto. La URL de imagen se toma del resultado de Serper; no se inserta ni se modifica su puntuación manualmente en la caché.
+   Serper guarda los candidatos en su caché automáticamente. Tras inspeccionar la foto y el pie de la fuente, registrar la selección en [la tabla de revisión WRC](data/collection64/wrc_photo_reviews.csv). Cada fila identifica rally, año, dorsal, modelo deportivo y piloto. Guardar la consulta que devolvió el candidato, su URL exacta en `approved_image`, la página de la toma en `evidence_url`, el crédito disponible y el motivo de la decisión. Se puede revisar un candidato de otra consulta si la imagen y el pie corresponden a la inscripción.
+
+   Para dejar una foto pendiente, dejar vacía `approved_image` y explicar la duda en `review_note`. La búsqueda sigue funcionando para entradas nuevas. Para las selecciones de Serper, el constructor publica únicamente imágenes aprobadas que el helper devuelve para la consulta registrada. Una entrada sin revisión, o cuya foto de Serper aprobada ya no figura entre los candidatos, conserva su fila con la foto vacía.
+
+   Si se autoriza expresamente una foto del archivo original, registrar `direct_archive=TRUE`, la URL exacta de la toma, la ficha de origen y el crédito. En este caso se deja vacía `reviewed_query`. La foto se asocia a la misma clave deportiva y la caché sigue siendo una salida automática de Serper.
 
    ```r
    collection64 |>
@@ -91,7 +95,7 @@ Los cruces de endurance usan evento, año, número y marca. Los de WRC usan even
      print(n = Inf)
    ```
 
-   **Un auto sin foto puede estar correctamente incorporado.** Contexto verificado el 2026-12-13: el Hyundai i20 N Rally1 Hybrid nº11 de Monte Carlo 2024 ya está en la colección con estado `incoming`; solo tiene pendiente la foto. Volver a comprobar su estado en futuras actualizaciones.
+   **Un auto sin foto puede estar correctamente incorporado.** El Hyundai nº 11 de Monte Carlo 2024 cuenta con una [foto identificada por Hyundai](https://www.hyundai.com/worldwide/en/newsroom/detail/0000000406).
 
 5. **Abrir el HTML actualizado.** Desde la misma sesión:
 
@@ -100,6 +104,8 @@ Los cruces de endurance usan evento, año, número y marca. Los de WRC usan even
    ```
 
    También se puede abrir el archivo desde el explorador. Si ya estaba abierto en el navegador, recargarlo. Mantener `outputs/html/lib/` junto al HTML: la tabla usa esos recursos porque se guarda con `selfcontained = FALSE`.
+
+La foto del Supra nº 4 del Olympus 1987 se conserva también en `outputs/html/collection64_files/`. Al trasladar el HTML, incluir esa carpeta junto con `lib/`. La copia reproduce íntegramente la foto seleccionada de Serper y el CSV conserva la URL original y el crédito del fotógrafo.
 
 ## Archivos que se actualizan
 
